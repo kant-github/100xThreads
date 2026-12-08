@@ -28,8 +28,7 @@ export const authOption: AuthOptions = {
             try {
                 if (account?.provider === "google") {
                     const response = await axios.post(`${API_URL}/auth/login`, {
-                        user,
-                        account
+                        id_token: account.id_token
                     });
                     
                     const result = response.data;
