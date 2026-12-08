@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import { NextFunction, Request, Response } from "express";
+import { getJwtSecret } from "../config/jwt";
 
 export default function authmiddleware(req: Request, res: Response, next: NextFunction) {
     try {
@@ -15,7 +16,7 @@ export default function authmiddleware(req: Request, res: Response, next: NextFu
 
 
         // @ts-ignore
-        jwt.verify(token, "default_secret", (err, decoded) => {
+        jwt.verify(token, getJwtSecret(), (err, decoded) => {
             if (err) {
                 res.status(401).json({
                     message: "Unauthorized user",

@@ -6,8 +6,10 @@ import Routes from "./routes";
 import WebSocketServerManager from "./websockets/webSocketServer";
 import dotenv from 'dotenv'
 import path from "path";
+import { getJwtSecret } from "./config/jwt";
 
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
+getJwtSecret();
 
 const app = express();
 app.use(cors());

@@ -1,15 +1,52 @@
 import prisma from "@repo/db/client";
 import jwt from "jsonwebtoken";
+import { OAuth2Client } from "google-auth-library";
 import { Request, Response } from "express";
+import { getJwtSecret } from "../../config/jwt";
+
+const googleClient = new OAuth2Client();
 
 export default async function loginUserController(req: Request, res: Response) {
+    const { id_token } = req.body ?? {};
+    if (typeof id_token !== "string" || !id_token) {
+        res.status(400).json({
+            success: false,
+            error: "Missing Google id_token"
+        });
+        return;
+    }
+
+    let googleUser;
     try {
-        const { user, account } = req.body;
+        const ticket = await googleClient.verifyIdToken({
+            idToken: id_token,
+            audience: process.env.GOOGLE_CLIENT_ID,
+        });
+        googleUser = ticket.getPayload();
+    } catch (error) {
+        res.status(401).json({
+            success: false,
+            error: "Invalid Google id_token"
+        });
+        return;
+    }
+
+    if (!googleUser?.email || !googleUser.email_verified) {
+        res.status(401).json({
+            success: false,
+            error: "Google account email is not verified"
+        });
+        return;
+    }
+
+    try {
+        const email = googleUser.email;
+        const name = googleUser.name ?? email;
 
         // Check if user exists
         const existingUser = await prisma.users.findFirst({
             where: {
-                email: user.email!,
+                email,
             },
         });
 
@@ -18,23 +55,23 @@ export default async function loginUserController(req: Request, res: Response) {
         if (existingUser) {
             // Update existing user
             myUser = await prisma.users.update({
-                where: { email: user.email! },
+                where: { email },
                 data: {
-                    name: user.name!,
-                    image: user.image,
-                    provider: account.provider,
-                    oauth_id: account.providerAccountId!,
+                    name,
+                    image: googleUser.picture,
+                    provider: "google",
+                    oauth_id: googleUser.sub,
                 },
             });
         } else {
             // Create new user
             myUser = await prisma.users.create({
                 data: {
-                    email: user.email!,
-                    name: user.name!,
-                    image: user.image,
-                    provider: account.provider,
-                    oauth_id: account.providerAccountId!,
+                    email,
+                    name,
+                    image: googleUser.picture,
+                    provider: "google",
+                    oauth_id: googleUser.sub,
                 },
             });
         }
@@ -46,7 +83,7 @@ export default async function loginUserController(req: Request, res: Response) {
             id: myUser.id,
         };
 
-        const token = jwt.sign(jwtPayload, "default_secret", {
+        const token = jwt.sign(jwtPayload, getJwtSecret(), {
             expiresIn: "365d",
         });
 
